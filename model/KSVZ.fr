@@ -1,0 +1,149 @@
+(* ::Package:: *)
+
+(* ================================================================== *)
+(*  KSVZ axion model -- FeynRules extension of the Standard Model     *)
+(*  Load together with SM.fr:                                          *)
+(*     LoadModel["SM.fr", "KSVZ.fr"]                                   *)
+(*                                                                     *)
+(*  Field content beyond the SM                                        *)
+(*    Phi : complex SM-singlet scalar carrying PQ charge               *)
+(*          Phi = (vPQ + sax + I ax)/Sqrt[2]   (linear parametrisation)*)
+(*    QH  : heavy vector-like Dirac quark, colour triplet,             *)
+(*          hypercharge Y = -1/3 (the "d-type" KSVZ benchmark,         *)
+(*          E/N = 2/3)                                                 *)
+(*                                                                     *)
+(*  Lagrangian                                                         *)
+(*    L = |d Phi|^2 - lamPQ (|Phi|^2 - vPQ^2/2)^2                       *)
+(*        + QHbar I Dslash QH - (yQ Phi QHbar_L QH_R + h.c.)           *)
+(*                                                                     *)
+(*  Tree-level spectrum                                                *)
+(*    m_s = Sqrt[2 lamPQ] vPQ,   m_Q = yQ vPQ/Sqrt[2],   m_a = 0       *)
+(*                                                                     *)
+(*  Author: Sidhartha Samtani (University of Oklahoma)                 *)
+(* ================================================================== *)
+
+M$ModelName = "KSVZ";
+
+M$Information = {
+  Authors      -> {"Sidhartha Samtani"},
+  Institutions -> {"University of Oklahoma"},
+  Emails       -> {"sidhartha.samtani@ou.edu"},
+  Date         -> "2026",
+  Version      -> "1.0",
+  References   -> {"J. E. Kim, Phys. Rev. Lett. 43 (1979) 103",
+                   "M. A. Shifman, A. I. Vainshtein, V. I. Zakharov, Nucl. Phys. B166 (1980) 493"}
+};
+
+(* ------------------------------------------------------------------ *)
+(*  Parameters                                                         *)
+(* ------------------------------------------------------------------ *)
+
+M$Parameters = {
+
+  vPQ == {
+    ParameterType -> External,
+    BlockName     -> KSVZBLOCK,
+    OrderBlock    -> 1,
+    Value         -> 1000.,
+    TeX           -> Subscript[v, PQ],
+    Description   -> "PQ symmetry-breaking scale in GeV (= f_a for N_DW = 1)"
+  },
+
+  lamPQ == {
+    ParameterType -> External,
+    BlockName     -> KSVZBLOCK,
+    OrderBlock    -> 2,
+    Value         -> 0.125,
+    TeX           -> Subscript[\[Lambda], PQ],
+    Description   -> "Quartic coupling of the PQ field"
+  },
+
+  yQ == {
+    ParameterType -> External,
+    BlockName     -> KSVZBLOCK,
+    OrderBlock    -> 3,
+    Value         -> 1.,
+    TeX           -> Subscript[y, Q],
+    Description   -> "Yukawa coupling of the heavy quark to Phi"
+  },
+
+  MQH == {
+    ParameterType -> Internal,
+    Value         -> yQ vPQ/Sqrt[2],
+    TeX           -> Subscript[m, Q],
+    Description   -> "Heavy-quark mass"
+  },
+
+  MSAX == {
+    ParameterType -> Internal,
+    Value         -> Sqrt[2 lamPQ] vPQ,
+    TeX           -> Subscript[m, s],
+    Description   -> "Saxion mass"
+  }
+};
+
+(* ------------------------------------------------------------------ *)
+(*  Particle classes                                                   *)
+(* ------------------------------------------------------------------ *)
+
+M$ClassesDescription = {
+
+  F[100] == {
+    ClassName       -> QH,
+    SelfConjugate   -> False,
+    Indices         -> {Index[Colour]},
+    QuantumNumbers  -> {Y -> -1/3, Q -> -1/3},
+    Mass            -> {MQH, Internal},
+    Width           -> {WQH, 0.},
+    PropagatorLabel -> "Q",
+    PropagatorType  -> Straight,
+    PropagatorArrow -> Forward,
+    PDG             -> 9000001,
+    FullName        -> "Heavy KSVZ quark"
+  },
+
+  S[100] == {
+    ClassName       -> sax,
+    SelfConjugate   -> True,
+    Mass            -> {MSAX, Internal},
+    Width           -> {WSAX, 1.},
+    PropagatorLabel -> "s",
+    PropagatorType  -> ScalarDash,
+    PropagatorArrow -> None,
+    PDG             -> 9000002,
+    FullName        -> "Saxion"
+  },
+
+  S[101] == {
+    ClassName       -> ax,
+    SelfConjugate   -> True,
+    Mass            -> {MAX, 0.},
+    Width           -> {WAX, 0.},
+    PropagatorLabel -> "a",
+    PropagatorType  -> ScalarDash,
+    PropagatorArrow -> None,
+    PDG             -> 9000003,
+    FullName        -> "Axion (linear parametrisation)"
+  }
+};
+
+(* ------------------------------------------------------------------ *)
+(*  Lagrangian                                                         *)
+(* ------------------------------------------------------------------ *)
+
+(* Kinetic terms. DC is the gauge-covariant derivative defined in SM.fr;
+   it supplies the QCD and hypercharge couplings of QH automatically.    *)
+LKSVZkin := I QHbar.Ga[mu].DC[QH, mu]
+            + 1/2 del[sax, mu] del[sax, mu]
+            + 1/2 del[ax, mu] del[ax, mu];
+
+(* PQ potential lamPQ (|Phi|^2 - vPQ^2/2)^2, with
+   |Phi|^2 = ((vPQ + sax)^2 + ax^2)/2.                                  *)
+LKSVZpot := - lamPQ/4 (2 vPQ sax + sax^2 + ax^2)^2;
+
+(* Yukawa term -(yQ Phi QHbar P_R QH + h.c.) in the linear parametrisation:
+   -(yQ/Sqrt[2]) [ (vPQ + sax) QHbar.QH + I ax QHbar.Ga[5].QH ].
+   The vPQ piece is the heavy-quark mass term.                           *)
+LKSVZyuk := - yQ/Sqrt[2] ( (vPQ + sax) QHbar.QH + I ax QHbar.Ga[5].QH );
+
+LKSVZ := LKSVZkin + LKSVZpot + LKSVZyuk;
